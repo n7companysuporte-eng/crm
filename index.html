@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N7 Company CRM</title>
+
+<style>
+* {
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+  background: linear-gradient(180deg,#2d0052,#1a0033);
+  color:white;
+}
+
+/* HEADER */
+.header {
+  padding:20px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  border-bottom:1px solid rgba(255,255,255,0.1);
+}
+
+.logo {
+  width:40px;
+  height:40px;
+  border-radius:12px;
+  background:linear-gradient(135deg,#9333ea,#c084fc);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+}
+
+.title {
+  font-size:18px;
+  font-weight:600;
+}
+
+/* CONTAINER */
+.container {
+  max-width:700px;
+  margin:auto;
+  padding:20px;
+}
+
+/* CARD */
+.card {
+  background:rgba(255,255,255,0.05);
+  padding:16px;
+  border-radius:16px;
+  margin-bottom:15px;
+  backdrop-filter:blur(10px);
+}
+
+/* INPUT */
+input, textarea {
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border-radius:12px;
+  border:none;
+  background:rgba(0,0,0,0.3);
+  color:white;
+  outline:none;
+}
+
+/* BUTTON */
+.btn {
+  width:100%;
+  padding:14px;
+  margin-top:10px;
+  border:none;
+  border-radius:14px;
+  font-weight:600;
+  cursor:pointer;
+  background:linear-gradient(135deg,#9333ea,#c084fc);
+  color:white;
+}
+
+.btn-outline {
+  background:transparent;
+  border:1px solid rgba(255,255,255,0.2);
+}
+
+/* LIST */
+.lead {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px;
+  border-radius:12px;
+  margin-top:10px;
+  background:rgba(255,255,255,0.04);
+}
+
+.lead-info {
+  flex:1;
+  margin-left:10px;
+}
+
+.small {
+  font-size:11px;
+  opacity:0.7;
+}
+
+/* ICON BUTTON */
+.icon-btn {
+  background:none;
+  border:none;
+  cursor:pointer;
+  color:white;
+  margin-left:8px;
+}
+
+/* ACTION BAR */
+.actions {
+  display:flex;
+  align-items:center;
+}
+
+/* CHECKBOX */
+input[type="checkbox"] {
+  width:18px;
+  height:18px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <div class="logo">N7</div>
+  <div class="title">N7 Company</div>
+</div>
+
+<div class="container">
+
+<!-- CADASTRO -->
+<div class="card">
+  <input id="nome" placeholder="Nome do contato">
+  <input id="numero" placeholder="Número (5599...)">
+
+  <button class="btn" onclick="addLead()">Adicionar contato</button>
+</div>
+
+<!-- MENSAGEM -->
+<div class="card">
+  <textarea id="msg" placeholder="Digite a mensagem... use {nome}"></textarea>
+
+  <button class="btn" onclick="enviar()">Enviar para selecionados</button>
+  <button class="btn btn-outline" onclick="selecionarTodos()">Selecionar todos</button>
+  <button class="btn btn-outline" onclick="limparSelecionados()">Limpar seleção</button>
+</div>
+
+<!-- LISTA -->
+<div class="card">
+  <div id="lista"></div>
+</div>
+
+</div>
+
+<script>
+
+let leads = JSON.parse(localStorage.getItem("leads")) || []
+
+function salvar(){
+  localStorage.setItem("leads", JSON.stringify(leads))
+}
+
+function addLead(){
+  const nome = document.getElementById("nome").value
+  const numero = document.getElementById("numero").value
+
+  if(!nome || !numero) return alert("Preencha os campos")
+
+  leads.push({
+    id: Date.now(),
+    nome,
+    numero,
+    selecionado:false,
+    ultimaMsg:null
+  })
+
+  salvar()
+  render()
+}
+
+function toggleSelect(id){
+  leads = leads.map(l => l.id === id ? {...l, selecionado: !l.selecionado} : l)
+  salvar()
+  render()
+}
+
+function selecionarTodos(){
+  leads = leads.map(l => ({...l, selecionado:true}))
+  salvar()
+  render()
+}
+
+function limparSelecionados(){
+  leads = leads.map(l => ({...l, selecionado:false}))
+  salvar()
+  render()
+}
+
+function remover(id){
+  leads = leads.filter(l => l.id !== id)
+  salvar()
+  render()
+}
+
+function enviar(){
+  const msg = document.getElementById("msg").value
+  const agora = new Date().toLocaleString()
+
+  leads = leads.map(l => {
+    if(l.selecionado){
+      const texto = msg.replace("{nome}", l.nome)
+      const url = `https://wa.me/${l.numero}?text=${encodeURIComponent(texto)}`
+      window.open(url, "_blank")
+
+      return {...l, ultimaMsg: agora}
+    }
+    return l
+  })
+
+  salvar()
+  render()
+}
+
+function render(){
+  const lista = document.getElementById("lista")
+  lista.innerHTML = ""
+
+  leads.forEach(l => {
+    lista.innerHTML += `
+      <div class="lead">
+        <input type="checkbox" ${l.selecionado ? "checked" : ""} onclick="toggleSelect(${l.id})">
+
+        <div class="lead-info">
+          <b>${l.nome}</b>
+          <div class="small">${l.numero}</div>
+          <div class="small">${l.ultimaMsg || "Sem envio"}</div>
+        </div>
+
+        <div class="actions">
+          <button class="icon-btn" onclick="remover(${l.id})">
+            <!-- trash icon -->
+            <svg width="18" height="18" fill="white" viewBox="0 0 24 24">
+              <path d="M3 6h18M8 6v14h8V6M5 6l1-2h12l1 2"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    `
+  })
+}
+
+render()
+
+</script>
+
+</body>
+</html>
